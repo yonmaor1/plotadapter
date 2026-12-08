@@ -3,6 +3,10 @@
 // Size of GPIB transmit buffer
 #define TXBUF_SZ 256
 
+// Stack size (in bytes on AVR) for each FreeRTOS task. 128 is too small on
+// native-USB boards (Micro/Leonardo), whose USB interrupts run on task stacks
+#define TASK_STACK_SZ 256
+
 // Timeout for GPIB operations. This has to be relatively long to account for
 // time-consuming operations such as writing labels or slow pen movements. If a
 // timeout is reached, the GPIB transmit buffer is flushed and the bus reset.

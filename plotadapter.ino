@@ -3,6 +3,7 @@
 /*** FreeRTOS headers - requires FreeRTOS library from Library Manager ***/
 #include <Arduino_FreeRTOS.h>
 #include <stream_buffer.h>
+#include <util/delay.h>
 
 #include "config.h"
 #include "gpib.h"
@@ -148,7 +149,7 @@ restart:
 
       /* If we just sent an output command, break out of the
        * transmit loop and wait for a response */
-      if (cmd[1] && toupper(cmd[0] == 'O')) {
+      if (cmd[1] && cmd[0] == 'O') {
         /* Ask plotter to talk */
         talking = false;
 
@@ -218,10 +219,8 @@ int read_args(char *argbuf, int *outvals, int nvals) {
     }
     i++;
     current = strchr(tok_end, ';');
-    if (*current != '\0') {
+    if (current != NULL) {
       current++;
-    } else {
-      current = NULL;
     }
   }
 
@@ -523,12 +522,31 @@ void reset_handshake(void) {
   }
 }
 
+/* Unrecoverable error (e.g. out of RAM): blink LED forever in a
+ * 3-short-blinks-then-pause pattern. Uses busy-wait delays so it works with or
+ * without the scheduler running. */
+void fatal_error() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  while (1) {
+    for (int i = 0; i < 3; i++) {
+      digitalWrite(LED_BUILTIN, HIGH);
+      _delay_ms(150);
+      digitalWrite(LED_BUILTIN, LOW);
+      _delay_ms(150);
+    }
+    _delay_ms(1000);
+  }
+}
+
 void restartGpibTask() {
   if (gpib_taskhandle != NULL) {
     vTaskDelete(gpib_taskhandle);
   }
 
-  xTaskCreate(gpibTask, "gpib", 128, NULL, 1, &gpib_taskhandle);
+  if (xTaskCreate(gpibTask, "gpib", TASK_STACK_SZ, NULL, 1,
+                  &gpib_taskhandle) != pdPASS) {
+    fatal_error();
+  }
 }
 
 #ifdef HANDSHAKE_DEBUG
@@ -555,11 +573,11 @@ void dump_config() {
   Serial.print("Output trigger: ");
   Serial.println(output_trigger, HEX);
   Serial.print("Echo terminator: ");
-  Serial.println(echo_term, HEX);
+  Serial.println(echo_terminator, HEX);
   Serial.print("Output terminator: ");
-  Serial.print(output_term[0], HEX);
+  Serial.print(output_terminator[0], HEX);
   Serial.print(' ');
-  Serial.println(output_term[1], HEX);
+  Serial.println(output_terminator[1], HEX);
   Serial.print("Output initiator: ");
   Serial.println(output_initiator, HEX);
   Serial.print("Inter-character delay: ");
@@ -661,10 +679,11 @@ bool handle_esc(char ch) {
             Serial.print(output_initiator);
           }
           dump_config();
-          Serial.print(output_term);
+          Serial.print(output_terminator);
           break;
 #endif
         case 'R':  // Reset handshake parameters
+          handler = NULL;
           reset_handshake();
           break;
         case '(':
@@ -733,8 +752,10 @@ void serialTask(void *pvParams) {
       }
     }
 
-    /* Read bytes from serial port and insert into GPIB TX buffer */
-    while (Serial.available()) {
+    /* Read bytes from serial port and insert into GPIB TX buffer. Only read
+     * while there is room: on native-USB boards (e.g. Micro) unread bytes
+     * make the host wait, giving lossless flow control */
+    while (Serial.available() && xStreamBufferSpacesAvailable(txBuf) > 0) {
       ch = Serial.read();
 
       if (!handle_esc(ch)) {
@@ -801,10 +822,21 @@ void setup() {
   /* put your setup code here, to run once: */
   Serial.begin(9600);
 
-  txBuf = xStreamBufferCreate(TXBUF_SZ, 1);
+  pinMode(LED_BUILTIN, OUTPUT);
 
-  xTaskCreate(gpibTask, "gpib", 128, NULL, 1, &gpib_taskhandle);
-  xTaskCreate(serialTask, "serial", 128, NULL, 2, NULL);
+  txBuf = xStreamBufferCreate(TXBUF_SZ, 1);
+  if (txBuf == NULL) {
+    fatal_error();
+  }
+
+  if (xTaskCreate(gpibTask, "gpib", TASK_STACK_SZ, NULL, 1,
+                  &gpib_taskhandle) != pdPASS) {
+    fatal_error();
+  }
+  if (xTaskCreate(serialTask, "serial", TASK_STACK_SZ, NULL, 2, NULL) !=
+      pdPASS) {
+    fatal_error();
+  }
 }
 
 void loop() { /* Nothing to do here, it all happens in tasks */
