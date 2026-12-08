@@ -15,36 +15,36 @@
 #define MY_ADDR 0
 
 // GPIB address of plotter. Must match DIP switches on plotter
-#define PLOTTER_ADDR 5
+#define PLOTTER_ADDR 2
 
 // Pin to use for RS232 DTR line. Only useful if using a separate serial adapter
-//#define DTR_PIN 4
+// #define DTR_PIN 4
 
 // If true, invert DTR to be active-low
-//#define DTR_INVERT false
+#define DTR_INVERT true
 
 // Define HANDSHAKE_DEBUG to add an ESC . P escape sequence that prints out the
 // current handshake configuration
 //#define HANDSHAKE_DEBUG
 
 // GPIB pin definitions
-#define DIO1    50  // Pin 1  on GPIB connector
-#define DIO2    48  // Pin 2  on GPIB connector
-#define DIO3    46  // Pin 3  on GPIB connector
-#define DIO4    44  // Pin 4  on GPIB connector
-#define DIO5    42  // Pin 13 on GPIB connector
-#define DIO6    40  // Pin 14 on GPIB connector
-#define DIO7    38  // Pin 15 on GPIB connector
-#define DIO8    36  // Pin 16 on GPIB connector
+#define DIO1    2  // Pin 1  on GPIB connector
+#define DIO2    3  // Pin 2  on GPIB connector
+#define DIO3    4  // Pin 3  on GPIB connector
+#define DIO4    5  // Pin 4  on GPIB connector
+#define DIO5    A5  // Pin 13 on GPIB connector
+#define DIO6    A4  // Pin 14 on GPIB connector
+#define DIO7    A3  // Pin 15 on GPIB connector
+#define DIO8    A2  // Pin 16 on GPIB connector
 
-#define EOI     47  // Pin 5  on GPIB connector
-#define DAV     49  // Pin 6  on GPIB connector
-#define NRFD    51  // Pin 7  on GPIB connector
-#define NDAC    53  // Pin 8  on GPIB connector
-#define IFC     35  // Pin 9  on GPIB connector
-#define SRQ     41  // Pin 10 on GPIB connector - not used
-#define ATN     39  // Pin 11 on GPIB connector
-#define REN     37  // Pin 17 on GPIB connector - not used
+#define EOI     6  // Pin 5  on GPIB connector
+#define DAV     7  // Pin 6  on GPIB connector
+#define NRFD    8  // Pin 7  on GPIB connector
+#define NDAC    9  // Pin 8  on GPIB connector
+#define IFC     10  // Pin 9  on GPIB connector
+#define SRQ     11  // Pin 10 on GPIB connector - not used
+#define ATN     12  // Pin 11 on GPIB connector
+#define REN     A1  // Pin 17 on GPIB connector - not used
 
 
 #if defined(DTR_PIN)
