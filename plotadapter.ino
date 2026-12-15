@@ -551,38 +551,38 @@ void restartGpibTask() {
 
 #ifdef HANDSHAKE_DEBUG
 void dump_config() {
-  Serial.println("Handshake Configuration:");
-  Serial.print("DTR mode: ");
+  Serial.println(F("Handshake Configuration:"));
+  Serial.print(F("DTR mode: "));
   Serial.println(dtr_mode);
-  Serial.print("Echo mode: ");
+  Serial.print(F("Echo mode: "));
   Serial.println(echo_mode);
-  Serial.print("Handshake mode: ");
+  Serial.print(F("Handshake mode: "));
   Serial.println(handshake_mode);
-  Serial.print("Block size: ");
+  Serial.print(F("Block size: "));
   Serial.println(block_size);
-  Serial.print("ENQ character: ");
+  Serial.print(F("ENQ character: "));
   Serial.println(enq_char, HEX);
-  Serial.print("ACK/XON string: ");
+  Serial.print(F("ACK/XON string: "));
   for (int i = 0; i < 11; i++) {
     Serial.print(ack_xon[i], HEX);
     Serial.print(' ');
   }
   Serial.println();
-  Serial.print("Turnaround delay: ");
+  Serial.print(F("Turnaround delay: "));
   Serial.println(turnaround_delay);
-  Serial.print("Output trigger: ");
+  Serial.print(F("Output trigger: "));
   Serial.println(output_trigger, HEX);
-  Serial.print("Echo terminator: ");
+  Serial.print(F("Echo terminator: "));
   Serial.println(echo_terminator, HEX);
-  Serial.print("Output terminator: ");
+  Serial.print(F("Output terminator: "));
   Serial.print(output_terminator[0], HEX);
   Serial.print(' ');
   Serial.println(output_terminator[1], HEX);
-  Serial.print("Output initiator: ");
+  Serial.print(F("Output initiator: "));
   Serial.println(output_initiator, HEX);
-  Serial.print("Inter-character delay: ");
+  Serial.print(F("Inter-character delay: "));
   Serial.println(interchar_delay);
-  Serial.print("Immediate-response/XOFF string: ");
+  Serial.print(F("Immediate-response/XOFF string: "));
   for (int i = 0; i < 11; i++) {
     Serial.print(imm_xoff[i], HEX);
     Serial.print(' ');
@@ -753,8 +753,11 @@ void serialTask(void *pvParams) {
     }
 
     /* Read bytes from serial port and insert into GPIB TX buffer. Only read
-     * while there is room: on native-USB boards (e.g. Micro) unread bytes
-     * make the host wait, giving lossless flow control */
+     * while there is room. On native-USB boards (e.g. Micro) unread bytes
+     * make the host wait, giving lossless flow control. On boards with a
+     * USB-serial chip (e.g. Nano) the host is NOT held off: once the 64-byte
+     * UART buffer fills, further bytes are dropped, so the sender must use a
+     * handshake (ESC . H / ESC . I) or poll free space with ESC . B */
     while (Serial.available() && xStreamBufferSpacesAvailable(txBuf) > 0) {
       ch = Serial.read();
 

@@ -3,8 +3,9 @@
 // Size of GPIB transmit buffer
 #define TXBUF_SZ 256
 
-// Stack size (in bytes on AVR) for each FreeRTOS task. 128 is too small on
-// native-USB boards (Micro/Leonardo), whose USB interrupts run on task stacks
+// Stack size (in bytes on AVR) for each FreeRTOS task. Interrupts (USB on
+// Micro/Leonardo, UART on Nano/Uno) run on task stacks, so 128 is too small.
+// On 2 KB boards (Nano) lower TXBUF_SZ before lowering this if RAM is tight
 #define TASK_STACK_SZ 256
 
 // Timeout for GPIB operations. This has to be relatively long to account for
@@ -21,8 +22,9 @@
 // GPIB address of plotter. Must match DIP switches on plotter
 #define PLOTTER_ADDR 2
 
-// Pin to use for RS232 DTR line. Only useful if using a separate serial adapter
-// #define DTR_PIN 4
+// Pin to use for RS232 DTR line. Only useful if using a separate serial adapter.
+// Must not clash with the GPIB pins below; A0 is free on Nano and Micro
+// #define DTR_PIN A0
 
 // If true, invert DTR to be active-low
 #define DTR_INVERT true
