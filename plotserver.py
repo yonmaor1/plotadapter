@@ -2,10 +2,13 @@
 
 import os
 import sys
+import subprocess
+import tempfile
 from email.parser import BytesParser
 from email.policy import default
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+PLOTTER_PORT = '/dev/ttyUSB0' # make this not hard coded later
 
 class FileHandler(BaseHTTPRequestHandler):
     """Receive a file in the request body and print its contents."""
@@ -32,13 +35,18 @@ class FileHandler(BaseHTTPRequestHandler):
                         raise ValueError(
                             f"Received file with unsupported extension: {ext}, expected .hpgl"
                         )
+        with tempfile.NamedTemporaryFile(suffix=ext) as temp_file:
+            temp_file.write(file_bytes)
+            temp_path = temp_file.name
 
-        # do `hpplot --baud-rate 9600 --velocity 15.5 --nano /dev/cu.usbserial-2110 <filename>` to send the file to the plotter
+            hpplot_cmd = f'hpplot --baud-rate 9600 --velocity 15.5 --nano {PLOTTER_PORT} {temp_path}'
+            subprocess.run(hpplot_cmp, shell=True)
 
-        response = b"happy"
+        os.
+
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Length", str(len(response)))
+        self.send_header("Content-Length", str(len('OK')))
         self.end_headers()
         self.wfile.write(response)
 
