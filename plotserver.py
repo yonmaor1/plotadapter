@@ -3,56 +3,102 @@
 import os
 import sys
 import subprocess
-from pathlib import Path
+import tempfile
+import pty
+import fcntl
+import struct
+import termios
+import errno
 from email.parser import BytesParser
 from email.policy import default
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PLOTTER_PORT = '/dev/ttyUSB0' # make this not hard coded later
 
+m_fd, s_fd = pty.openpty()
+winsize = struct.pack("HHHH", 24, 80, 0, 0)
+fcntl.ioctl(s_fd, termios.TIOCSWINSZ, winsize)
+
 class FileHandler(BaseHTTPRequestHandler):
     """Receive a file in the request body and print its contents."""
 
+    protocol_version = "HTTP/1.1"  # Required for chunked encoding
+
     def do_POST(self) -> None:
         """Read the complete request body, print it, and send a happy response."""
-        content_type = self.headers.get("Content-Type", "")
-        content_length = int(self.headers.get("Content-Length", "0"))
-        body = self.rfile.read(content_length)
+        if self.headers.get("Expect", "").lower() == "100-continue":
+            self.send_response_only(100)
+            self.end_headers()
 
-        # sys.stdout.buffer.write(body)
-        # sys.stdout.buffer.flush()
-        if "multipart/form-data" in content_type:
-            # Reconstruct raw MIME message so BytesParser can parse headers & parts
-            raw_message = f"Content-Type: {content_type}\r\n\r\n".encode("utf-8") + body
-            msg = BytesParser(policy=default).parsebytes(raw_message)
+        content_length = int(self.headers.get("Content-Length", 0))
+        if content_length == 0:
+            self.send_error(400, "Empty request body")
+            return
 
-            for part in msg.iter_parts():
-                filename = part.get_filename()
-                if filename:
-                    _, ext = os.path.splitext(filename)
-                    file_bytes = part.get_payload(decode=True)
-                    if "hpgl" not in ext.lower():
-                        raise ValueError(
-                            f"Received file with unsupported extension: {ext}, expected .hpgl"
-                        )
-        file = Path(filename)
-        file_path = file.resolve()
-        file.write_text(file_bytes.decode('utf-8'))
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.hpgl') as tmp:
+            remaining = content_length
+            while remaining > 0:
+                chunk = self.rfile.read(min(65536, remaining))
+                if not chunk:
+                    break
+                tmp.write(chunk)
+                remaining -= len(chunk)
+            file_path = tmp.name       
+        
+        with open(file_path, "r", encoding="utf-8") as f:
+            content = f.read()
+            print(content)
 
-        hpplot_cmd = f'hpplot --baud-rate 9600 --velocity 15.5 --nano {PLOTTER_PORT} {file_path}'
-        print(hpplot_cmd)
-        response = subprocess.run(
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+
+        hpplot_cmd = ['hpplot', '--baud-rate', '9600', '--velocity', '15.5', '--nano', PLOTTER_PORT, file_path]
+        print(' '.join(hpplot_cmd))
+
+        proc = subprocess.Popen(
             hpplot_cmd,
-            shell=True,
-        )
+            stdin=s_fd,
+            stdout=s_fd,
+            stderr=s_fd,
+            close_fds=True,
+            bufsize=1,
+            text=True,
+        ) 
+
+        os.close(s_fd)
+
+        try:
+            while True:
+                try:
+                    data = os.read(m_fd, 1024)
+                    if not data:
+                        break
+                    self._write_chunk(data)
+                except OSError as e:
+                    if e.errno == errno.EIO:
+                        break
+                    raise
+        except BrokenPipeError:
+            proc.terminate()
+        finally:
+            os.close(m_fd)
+            proc.wait()
+
+        # Send final 0-length chunk to close the HTTP response
+        self.wfile.write(b"0\r\n\r\n")
+        self.wfile.flush()        
 
         os.remove(file_path)
 
-
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Length", '')
-        self.end_headers()
+    def _write_chunk(self, data: bytes):
+        if not data:
+            return
+        # TODO: make progress bars not write on new line
+        chunk = f"{len(data):X}\r\n".encode("ascii") + data + b"\r\n"
+        self.wfile.write(chunk)
+        self.wfile.flush()
 
     def log_message(self, format: str, *args: object) -> None:
         """Write HTTP server logs to standard error."""
