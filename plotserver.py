@@ -3,7 +3,7 @@
 import os
 import sys
 import subprocess
-import tempfile
+from pathlib import Path
 from email.parser import BytesParser
 from email.policy import default
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -35,20 +35,24 @@ class FileHandler(BaseHTTPRequestHandler):
                         raise ValueError(
                             f"Received file with unsupported extension: {ext}, expected .hpgl"
                         )
-        with tempfile.NamedTemporaryFile(suffix=ext) as temp_file:
-            temp_file.write(file_bytes)
-            temp_path = temp_file.name
+        file = Path(filename)
+        file_path = file.resolve()
+        file.write_text(file_bytes.decode('utf-8'))
 
-            hpplot_cmd = f'hpplot --baud-rate 9600 --velocity 15.5 --nano {PLOTTER_PORT} {temp_path}'
-            subprocess.run(hpplot_cmp, shell=True)
+        hpplot_cmd = f'hpplot --baud-rate 9600 --velocity 15.5 --nano {PLOTTER_PORT} {file_path}'
+        print(hpplot_cmd)
+        response = subprocess.run(
+            hpplot_cmd,
+            shell=True,
+        )
 
-        os.
+        os.remove(file_path)
+
 
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Length", str(len('OK')))
+        self.send_header("Content-Length", '')
         self.end_headers()
-        self.wfile.write(response)
 
     def log_message(self, format: str, *args: object) -> None:
         """Write HTTP server logs to standard error."""
