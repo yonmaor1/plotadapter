@@ -1,4 +1,4 @@
-# PlotAdapter: Serial-GPIB converter for HP Plotters
+# NanoPlotadapter: Serial-GPIB converter for HP Plotters
 
 ## Introduction
 
@@ -34,8 +34,7 @@ You will need:
 
 * An HPGL plotter with a GPIB interface (e.g. a 7470A with Option 002)
 
-* An AVR-based Arduino with 5 volt IO and 14 available pins (I am using a Mega
-  2560)
+* An AVR-based Arduino with 5 volt IO and 14 available pins (I'm using a nano)
 
 * A GPIB cable with some way of connecting it to the Arduino
 
@@ -64,6 +63,37 @@ this purpose.
 
 3. Open `config.h` and edit the pin definitions, plotter address, and other
    parameters to suit your setup.
+
+### Wireless Plotting
+
+I set up a mini PC as a plotter server, so that I don't have to be tethered to the plotter while plotting. The PC runs headless debian, hast this repo cloned locally, and binds `run.sh` to startup. It is physically connected to the plotter via the adapter. `run.sh` simply calls `plotserver.py` in a virtual env in this same directory, which listens for incoming hpgl files and forwards them over serial to the plotter.
+
+You will want to give your server a static IP (mine sits on `10.0.0.50`), and enable ssh for easy set up. The server can be a raspberry pie, mini PC, etc.
+
+On my machine, I have the following shell function defined in my rc file:
+```zsh
+function plot {
+    # plot an hpgl string/file via the plotserver
+    local abs_path=${1:A}
+    local is_tmp=0
+    if [[ ! -f "$abs_path" ]]; then
+        is_tmp=1
+        abs_path='/tmp/raw.hpgl'
+        echo $1 > $abs_path
+    fi;
+    curl -N -X POST --data-binary @$abs_path 10.0.0.50:8000 # curl your server's static IP
+    if (( $is_tmp )); then
+        rm $abs_path
+    fi;
+}
+```
+
+this way you can `plot` files or raw hpgl commands, ie
+```zsh
+plot ./path/to/file.hpgl
+plot SP1
+```
+
 
 ## Notes
 

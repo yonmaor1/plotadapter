@@ -98,7 +98,6 @@ class FileHandler(BaseHTTPRequestHandler):
     def _write_chunk(self, data: bytes):
         if not data:
             return
-        # TODO: make progress bars not write on new line
         chunk = f"{len(data):X}\r\n".encode("ascii") + data + b"\r\n"
         self.wfile.write(chunk)
         self.wfile.flush()
