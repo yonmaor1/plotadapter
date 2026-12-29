@@ -15,9 +15,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PLOTTER_PORT = '/dev/ttyUSB0' # make this not hard coded later
 
-m_fd, s_fd = pty.openpty()
 winsize = struct.pack("HHHH", 24, 80, 0, 0)
-fcntl.ioctl(s_fd, termios.TIOCSWINSZ, winsize)
 
 class FileHandler(BaseHTTPRequestHandler):
     """Receive a file in the request body and print its contents."""
@@ -57,6 +55,10 @@ class FileHandler(BaseHTTPRequestHandler):
         hpplot_cmd = ['hpplot', '--baud-rate', '9600', '--velocity', '15.5', '--nano', PLOTTER_PORT, file_path]
         print(' '.join(hpplot_cmd))
 
+
+        m_fd, s_fd = pty.openpty()
+        fcntl.ioctl(s_fd, termios.TIOCSWINSZ, winsize)
+
         proc = subprocess.Popen(
             hpplot_cmd,
             stdin=s_fd,
@@ -84,8 +86,9 @@ class FileHandler(BaseHTTPRequestHandler):
             proc.terminate()
         finally:
             os.close(m_fd)
+            print('process state: ' + str(proc.poll()))
             proc.wait()
-
+        
         # Send final 0-length chunk to close the HTTP response
         self.wfile.write(b"0\r\n\r\n")
         self.wfile.flush()        
