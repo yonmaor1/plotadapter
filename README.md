@@ -66,7 +66,7 @@ this purpose.
 
 ### Wireless Plotting
 
-I set up a mini PC as a plotter server, so that I don't have to be tethered to the plotter while plotting. The PC runs headless debian, hast this repo cloned locally, and binds `run.sh` to startup. It is physically connected to the plotter via the adapter. `run.sh` simply calls `plotserver.py` in a virtual env in this same directory, which listens for incoming hpgl files and forwards them over serial to the plotter.
+I set up a mini PC as a plotter server, so that I don't have to be tethered to the plotter while plotting. The PC runs headless debian, hast this repo cloned locally, and binds `run.sh` to startup. It is physically connected to the plotter via the adapter. `run.sh` simply calls `plotserver.py` in a virtual env in this same directory, which listens for incoming hpgl files and forwards them over serial to the plotter. The plotserver uses [hpplot](https://github.com/rhalkyard/hpplot) to send data, so you will need to have that installed on the plotadapter venv.
 
 You will want to give your server a static IP (mine sits on `10.0.0.50`), and enable ssh for easy set up. The server can be a raspberry pie, mini PC, etc.
 
